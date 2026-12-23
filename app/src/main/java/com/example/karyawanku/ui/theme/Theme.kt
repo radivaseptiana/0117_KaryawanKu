@@ -5,28 +5,29 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
 private val LightColorScheme = lightColorScheme(
-    primary = PrimaryGray,
+    primary = PrimaryBlue,
     onPrimary = BackgroundWhite,
 
-    secondary = MediumGray,
+    primaryContainer = LightBlue,
+    onPrimaryContainer = DarkBlue,
+
+    secondary = TextSecondary,
     onSecondary = BackgroundWhite,
 
-    primaryContainer = LightGray,
-    onPrimaryContainer = TextDark,
-
-    background = BackgroundWhite,
+    background = BackgroundBlue,
     onBackground = TextDark,
 
     surface = BackgroundWhite,
     onSurface = TextDark,
 
-    surfaceVariant = LightGray,
-    onSurfaceVariant = MediumGray,
+    surfaceVariant = LightBlue,
+    onSurfaceVariant = TextSecondary,
 
-    outline = BorderGray,
+    outline = BorderBlue,
 
     error = ErrorRed,
-    onError = BackgroundWhite
+    onError = BackgroundWhite,
+    errorContainer = ErrorBackground
 )
 
 @Composable
