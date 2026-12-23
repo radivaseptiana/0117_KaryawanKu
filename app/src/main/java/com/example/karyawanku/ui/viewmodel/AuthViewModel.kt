@@ -10,55 +10,108 @@ import com.example.karyawanku.data.repository.AuthResult
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
-// State untuk tampilan autentikasi
+// Kondisi halaman autentikasi
 data class AuthUiState(
     val isLoading: Boolean = false,
     val user: UserData? = null,
     val message: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
     val registrationSuccess: Boolean = false,
-    val logoutSuccess: Boolean = false
+    val logoutSuccess: Boolean = false,
+    val sessionChecked: Boolean = false
 )
 
-class AuthViewModel(application: Application) :
-    AndroidViewModel(application) {
+class AuthViewModel(
+    application: Application
+) : AndroidViewModel(application) {
 
     private val sessionManager = SessionManager(application)
     private val repository = AuthRepository(sessionManager)
 
     private val _uiState = MutableStateFlow(AuthUiState())
-    val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
-    // Login
-    fun login(email: String, password: String) {
+    val uiState: StateFlow<AuthUiState> =
+        _uiState.asStateFlow()
 
+    init {
+        // Memantau perubahan sesi pengguna
+        viewModelScope.launch {
+            sessionManager.tokens.collect { tokens ->
+
+                if (
+                    tokens.accessToken.isNullOrBlank() &&
+                    _uiState.value.user != null &&
+                    !_uiState.value.isLoading
+                ) {
+                    _uiState.value = AuthUiState(
+                        sessionChecked = true,
+                        logoutSuccess = true,
+                        message = "Sesi berakhir. Silakan login kembali."
+                    )
+                }
+            }
+        }
+    }
+
+    // Memeriksa sesi pengguna
+    fun checkSession() {
         if (_uiState.value.isLoading) return
 
-        if (email.isBlank() || password.isBlank()) {
-            _uiState.update {
-                it.copy(message = "Email dan password wajib diisi")
-            }
-            return
-        }
+        _uiState.value = AuthUiState(
+            isLoading = true
+        )
 
         viewModelScope.launch {
 
-            setLoading()
+            when (val result = repository.getCurrentUser()) {
 
-            when (val result = repository.login(
-                email.trim(), password
-            )) {
                 is AuthResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            user = result.data.user,
-                            message = result.message
-                        )
-                    }
+                    _uiState.value = AuthUiState(
+                        user = result.data,
+                        sessionChecked = true
+                    )
+                }
+
+                is AuthResult.Error -> {
+                    _uiState.value = AuthUiState(
+                        sessionChecked = true,
+                        message = if (result.statusCode == 401)
+                            null else result.message
+                    )
+                }
+            }
+        }
+    }
+
+    // Login
+    fun login(
+        email: String,
+        password: String
+    ) {
+        if (_uiState.value.isLoading) return
+
+        if (email.isBlank() || password.isBlank()) {
+            _uiState.value = _uiState.value.copy(
+                message = "Email dan kata sandi wajib diisi"
+            )
+            return
+        }
+
+        setLoading()
+
+        viewModelScope.launch {
+
+            when (val result = repository.login(email, password)) {
+
+                is AuthResult.Success -> {
+                    _uiState.value = AuthUiState(
+                        user = result.data.user,
+                        message = result.message,
+                        sessionChecked = true
+                    )
                 }
 
                 is AuthResult.Error -> {
@@ -68,50 +121,53 @@ class AuthViewModel(application: Application) :
         }
     }
 
-    // Registrasi
+    // Registrasi Karyawan
     fun register(
         nik: String,
         email: String,
         password: String,
         confirmPassword: String
     ) {
-
         if (_uiState.value.isLoading) return
 
-        if (nik.isBlank() || email.isBlank() ||
-            password.isBlank() || confirmPassword.isBlank()
+        if (
+            nik.isBlank() ||
+            email.isBlank() ||
+            password.isBlank() ||
+            confirmPassword.isBlank()
         ) {
-            _uiState.update {
-                it.copy(message = "Semua data wajib diisi")
-            }
+            _uiState.value = _uiState.value.copy(
+                message = "Semua data wajib diisi"
+            )
             return
         }
 
         if (password != confirmPassword) {
-            _uiState.update {
-                it.copy(message = "Konfirmasi password tidak cocok")
-            }
+            _uiState.value = _uiState.value.copy(
+                message = "Konfirmasi kata sandi tidak cocok"
+            )
             return
         }
 
+        setLoading()
+
         viewModelScope.launch {
 
-            setLoading()
+            when (
+                val result = repository.register(
+                    nik,
+                    email,
+                    password,
+                    confirmPassword
+                )
+            ) {
 
-            when (val result = repository.register(
-                nik.trim(),
-                email.trim(),
-                password,
-                confirmPassword
-            )) {
                 is AuthResult.Success -> {
-                    _uiState.update {
-                        it.copy(
-                            isLoading = false,
-                            registrationSuccess = true,
-                            message = result.message
-                        )
-                    }
+                    _uiState.value = AuthUiState(
+                        registrationSuccess = true,
+                        sessionChecked = true,
+                        message = result.message
+                    )
                 }
 
                 is AuthResult.Error -> {
@@ -121,19 +177,20 @@ class AuthViewModel(application: Application) :
         }
     }
 
-    // Logout
+    // Logout pengguna
     fun logout() {
-
         if (_uiState.value.isLoading) return
+
+        setLoading()
 
         viewModelScope.launch {
 
-            setLoading()
-
             when (val result = repository.logout()) {
+
                 is AuthResult.Success -> {
                     _uiState.value = AuthUiState(
                         logoutSuccess = true,
+                        sessionChecked = true,
                         message = result.message
                     )
                 }
@@ -147,39 +204,35 @@ class AuthViewModel(application: Application) :
 
     // Mengaktifkan loading
     private fun setLoading() {
-        _uiState.update {
-            it.copy(
-                isLoading = true,
-                message = null,
-                fieldErrors = emptyMap(),
-                registrationSuccess = false,
-                logoutSuccess = false
-            )
-        }
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            message = null,
+            fieldErrors = emptyMap(),
+            registrationSuccess = false,
+            logoutSuccess = false
+        )
     }
 
-    // Menampilkan pesan kesalahan
-    private fun showError(error: AuthResult.Error) {
-        _uiState.update {
-            it.copy(
-                isLoading = false,
-                message = error.message,
-                fieldErrors = error.errors.associate {
-                        field -> field.field to field.message
-                }
-            )
-        }
+    // Menampilkan kesalahan
+    private fun showError(
+        error: AuthResult.Error
+    ) {
+        _uiState.value = _uiState.value.copy(
+            isLoading = false,
+            message = error.message,
+            fieldErrors = error.errors.associate {
+                it.field to it.message
+            }
+        )
     }
 
     // Membersihkan pesan
     fun clearMessage() {
-        _uiState.update {
-            it.copy(
-                message = null,
-                fieldErrors = emptyMap(),
-                registrationSuccess = false,
-                logoutSuccess = false
-            )
-        }
+        _uiState.value = _uiState.value.copy(
+            message = null,
+            fieldErrors = emptyMap(),
+            registrationSuccess = false,
+            logoutSuccess = false
+        )
     }
 }
