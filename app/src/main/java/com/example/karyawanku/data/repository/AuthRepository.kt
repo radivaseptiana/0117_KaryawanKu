@@ -29,6 +29,9 @@ class AuthRepository(
 
     private val api = RetrofitClient.apiService
 
+    private val authenticatedApi =
+        RetrofitClient.createAuthenticated(sessionManager)
+
     // Login Admin dan Karyawan
     suspend fun login(
         email: String,
@@ -70,6 +73,55 @@ class AuthRepository(
         )
     }
 
+    // Memeriksa sesi pengguna yang tersimpan
+    suspend fun getCurrentUser(): AuthResult<UserData> {
+        try {
+            val tokens = sessionManager.getTokens()
+
+            if (
+                tokens.accessToken.isNullOrBlank() ||
+                tokens.refreshToken.isNullOrBlank()
+            ) {
+                return AuthResult.Error(
+                    message = "Silakan login terlebih dahulu",
+                    statusCode = 401
+                )
+            }
+
+            val result = execute(
+                request = {
+                    authenticatedApi.getMe()
+                }
+            )
+
+            // Menangani kegagalan pemeriksaan sesi sementara
+            if (
+                result is AuthResult.Error &&
+                result.statusCode == 401 &&
+                !sessionManager.getTokens().refreshToken.isNullOrBlank()
+            ) {
+                return AuthResult.Error(
+                    message = "Sesi belum dapat diperiksa. Silakan coba lagi."
+                )
+            }
+
+            return result
+
+        } catch (error: CancellationException) {
+            throw error
+
+        } catch (error: IOException) {
+            return AuthResult.Error(
+                message = "Periksa koneksi ke server"
+            )
+
+        } catch (error: Exception) {
+            return AuthResult.Error(
+                message = "Gagal memeriksa sesi pengguna"
+            )
+        }
+    }
+
     // Logout pengguna
     suspend fun logout(): AuthResult<Unit> {
         return try {
@@ -80,8 +132,10 @@ class AuthRepository(
                     RefreshTokenRequest(refreshToken)
                 )
 
-                if (response.code() != 401 &&
-                    (!response.isSuccessful || response.body()?.success != true)
+                if (
+                    response.code() != 401 &&
+                    (!response.isSuccessful ||
+                            response.body()?.success != true)
                 ) {
                     return readError(response)
                 }
@@ -96,8 +150,10 @@ class AuthRepository(
 
         } catch (error: CancellationException) {
             throw error
+
         } catch (error: IOException) {
             AuthResult.Error("Periksa koneksi ke server")
+
         } catch (error: Exception) {
             AuthResult.Error("Terjadi kesalahan pada aplikasi")
         }
@@ -114,17 +170,24 @@ class AuthRepository(
             val body = response.body()
             val data = body?.data
 
-            if (response.isSuccessful && body?.success == true && data != null) {
+            if (
+                response.isSuccessful &&
+                body?.success == true &&
+                data != null
+            ) {
                 onSuccess(data)
                 AuthResult.Success(data, body.message)
+
             } else {
                 readError(response)
             }
 
         } catch (error: CancellationException) {
             throw error
+
         } catch (error: IOException) {
             AuthResult.Error("Periksa koneksi ke server")
+
         } catch (error: Exception) {
             AuthResult.Error("Terjadi kesalahan pada aplikasi")
         }
