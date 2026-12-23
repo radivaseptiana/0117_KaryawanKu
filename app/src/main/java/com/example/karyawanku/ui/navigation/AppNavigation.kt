@@ -12,7 +12,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.karyawanku.ui.screens.*
 import com.example.karyawanku.ui.viewmodel.AuthViewModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -23,16 +22,24 @@ import java.util.TimeZone
 fun AppNavigation(
     authViewModel: AuthViewModel = viewModel()
 ) {
-    val navController = rememberNavController()
 
     val uiState by authViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    val snackbarHostState = remember {
-        SnackbarHostState()
+    // Memeriksa sesi ketika aplikasi dibuka
+    LaunchedEffect(Unit) {
+        if (!uiState.sessionChecked) {
+            authViewModel.checkSession()
+        }
     }
 
-    val scope = rememberCoroutineScope()
+    // Menampilkan Splash Screen selama pemeriksaan sesi
+    if (!uiState.sessionChecked) {
+        SplashScreen()
+        return
+    }
+
+    val user = uiState.user
 
     val tanggalHariIni = SimpleDateFormat(
         "EEEE, d MMMM yyyy",
@@ -41,182 +48,162 @@ fun AppNavigation(
         timeZone = TimeZone.getTimeZone("Asia/Jakarta")
     }.format(Date())
 
-    fun tampilkanPesan() {
-        scope.launch {
-            snackbarHostState.showSnackbar(
-                "Fitur ini sedang disiapkan"
-            )
-        }
+    // Menentukan halaman berdasarkan role pengguna
+    val halamanAwal = when (user?.role) {
+        "admin" -> "dashboard_admin"
+        "karyawan" -> "dashboard_karyawan"
+        else -> "login"
     }
 
-    LaunchedEffect(uiState.message, uiState.user?.id) {
-        if (uiState.user != null && uiState.message != null) {
-            snackbarHostState.showSnackbar(
-                uiState.message.orEmpty()
-            )
+    // Mengatur ulang navigasi saat pengguna login atau logout
+    key(user?.id, user?.role) {
+
+        val navController = rememberNavController()
+
+        val snackbarHostState = remember {
+            SnackbarHostState()
         }
-    }
 
-    Scaffold(
-        snackbarHost = {
-            SnackbarHost(snackbarHostState)
-        },
-        contentWindowInsets = WindowInsets(0, 0, 0, 0)
-    ) { paddingValues ->
+        val scope = rememberCoroutineScope()
 
-        NavHost(
-            navController = navController,
-            startDestination = "splash",
-            modifier = Modifier.padding(paddingValues)
-        ) {
-
-            // Splash Screen
-            composable("splash") {
-
-                SplashScreen()
-
-                LaunchedEffect(Unit) {
-                    delay(1000)
-
-                    navController.navigate("login") {
-                        popUpTo("splash") {
-                            inclusive = true
-                        }
-                    }
-                }
-            }
-
-            // Login
-            composable("login") {
-
-                LaunchedEffect(uiState.user) {
-                    val user = uiState.user
-
-                    if (user != null) {
-
-                        val tujuan = when (user.role) {
-                            "admin" -> "dashboard_admin"
-                            "karyawan" -> "dashboard_karyawan"
-                            else -> null
-                        }
-
-                        if (tujuan != null) {
-                            navController.navigate(tujuan) {
-                                popUpTo("login") {
-                                    inclusive = true
-                                }
-                            }
-
-                            authViewModel.clearMessage()
-                        }
-                    }
-                }
-
-                LoginScreen(
-                    uiState = uiState,
-                    onLogin = { email, password ->
-                        authViewModel.login(email, password)
-                    },
-                    onRegisterClick = {
-                        authViewModel.clearMessage()
-                        navController.navigate("register")
-                    }
+        fun tampilkanPesan() {
+            scope.launch {
+                snackbarHostState.showSnackbar(
+                    "Fitur ini sedang disiapkan"
                 )
             }
+        }
 
-            // Registrasi
-            composable("register") {
-
-                RegisterScreen(
-                    uiState = uiState,
-                    onRegister = {
-                            nik, email, password, confirmPassword ->
-
-                        authViewModel.register(
-                            nik,
-                            email,
-                            password,
-                            confirmPassword
-                        )
-                    },
-                    onBackToLogin = {
-                        authViewModel.clearMessage()
-                        navController.popBackStack()
-                    }
+        // Menampilkan pesan dari API
+        LaunchedEffect(uiState.message) {
+            if (user != null && uiState.message != null) {
+                snackbarHostState.showSnackbar(
+                    uiState.message.orEmpty()
                 )
             }
+        }
 
-            // Dashboard Karyawan
-            composable("dashboard_karyawan") {
+        Scaffold(
+            snackbarHost = {
+                SnackbarHost(snackbarHostState)
+            },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0)
+        ) { paddingValues ->
 
-                LaunchedEffect(uiState.logoutSuccess) {
-                    if (uiState.logoutSuccess) {
+            NavHost(
+                navController = navController,
+                startDestination = halamanAwal,
+                modifier = Modifier.padding(paddingValues)
+            ) {
 
-                        navController.navigate("login") {
-                            popUpTo("dashboard_karyawan") {
-                                inclusive = true
-                            }
-                        }
+                // Navigasi khusus Admin
+                if (user?.role == "admin") {
 
-                        authViewModel.clearMessage()
-                    }
-                }
+                    composable("dashboard_admin") {
 
-                uiState.user?.let { user ->
-
-                    DashboardKaryawanScreen(
-                        nama = user.nama,
-                        jabatan = "Karyawan",
-                        tanggal = tanggalHariIni,
-                        status = "belum_dimuat",
-                        jamMasuk = null,
-                        jamPulang = null,
-                        onAbsenMasuk = { tampilkanPesan() },
-                        onAbsenPulang = { tampilkanPesan() },
-                        onIzinSakit = { tampilkanPesan() },
-                        onRiwayat = { tampilkanPesan() },
-                        onCuti = { tampilkanPesan() },
-                        onLogout = {
-                            authViewModel.logout()
-                        },
-                        isLoading = uiState.isLoading
-                    )
-                }
-            }
-
-            // Dashboard Admin
-            composable("dashboard_admin") {
-
-                LaunchedEffect(uiState.logoutSuccess) {
-                    if (uiState.logoutSuccess) {
-
-                        navController.navigate("login") {
-                            popUpTo("dashboard_admin") {
-                                inclusive = true
-                            }
-                        }
-
-                        authViewModel.clearMessage()
-                    }
-                }
-
-                uiState.user?.let { user ->
-
-                    DashboardAdminScreen(
-                        nama = user.nama,
-                        tanggal = tanggalHariIni,
-                        totalKaryawan = null,
-                        totalAbsensi = null,
-                        totalCutiMenunggu = null,
-                        onNavigate = {
-                            tampilkanPesan()
-                        },
-                        onLogout = {
-                            if (!uiState.isLoading) {
+                        DashboardAdminScreen(
+                            nama = user.nama,
+                            tanggal = tanggalHariIni,
+                            totalKaryawan = null,
+                            totalAbsensi = null,
+                            totalCutiMenunggu = null,
+                            onNavigate = {
+                                tampilkanPesan()
+                            },
+                            onLogout = {
                                 authViewModel.logout()
                             }
+                        )
+                    }
+
+                    // Navigasi khusus Karyawan
+                } else if (user?.role == "karyawan") {
+
+                    composable("dashboard_karyawan") {
+
+                        DashboardKaryawanScreen(
+                            nama = user.nama,
+                            jabatan = "Karyawan",
+                            tanggal = tanggalHariIni,
+                            status = "belum_dimuat",
+                            jamMasuk = null,
+                            jamPulang = null,
+                            onAbsenMasuk = {
+                                tampilkanPesan()
+                            },
+                            onAbsenPulang = {
+                                tampilkanPesan()
+                            },
+                            onIzinSakit = {
+                                tampilkanPesan()
+                            },
+                            onRiwayat = {
+                                tampilkanPesan()
+                            },
+                            onCuti = {
+                                tampilkanPesan()
+                            },
+                            onLogout = {
+                                authViewModel.logout()
+                            },
+                            isLoading = uiState.isLoading
+                        )
+                    }
+
+                    // Navigasi sebelum login
+                } else {
+
+                    // Halaman Login
+                    composable("login") {
+
+                        val loginState = if (
+                            uiState.logoutSuccess &&
+                            uiState.message == "Logout berhasil"
+                        ) {
+                            uiState.copy(message = null)
+                        } else {
+                            uiState
                         }
-                    )
+
+                        LoginScreen(
+                            uiState = loginState,
+                            onLogin = { email, password ->
+                                authViewModel.login(
+                                    email,
+                                    password
+                                )
+                            },
+                            onRegisterClick = {
+                                authViewModel.clearMessage()
+                                navController.navigate("register")
+                            }
+                        )
+                    }
+
+                    // Halaman Registrasi
+                    composable("register") {
+
+                        RegisterScreen(
+                            uiState = uiState,
+                            onRegister = {
+                                    nik,
+                                    email,
+                                    password,
+                                    confirmPassword ->
+
+                                authViewModel.register(
+                                    nik,
+                                    email,
+                                    password,
+                                    confirmPassword
+                                )
+                            },
+                            onBackToLogin = {
+                                authViewModel.clearMessage()
+                                navController.popBackStack()
+                            }
+                        )
+                    }
                 }
             }
         }
