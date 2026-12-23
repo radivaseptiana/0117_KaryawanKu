@@ -262,8 +262,12 @@ fun StatusAbsensi(status: String) {
             "Sakit", ErrorBackground, ErrorRed
         )
 
-        else -> Triple(
+        "belum_absen" -> Triple(
             "Belum Absen", PendingBackground, PendingOrange
+        )
+
+        else -> Triple(
+            "Belum dimuat", LightBlue, TextSecondary
         )
     }
 
