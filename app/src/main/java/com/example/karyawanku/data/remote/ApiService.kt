@@ -42,4 +42,8 @@ interface ApiService {
     suspend fun logout(
         @Body request: RefreshTokenRequest
     ): Response<ApiResponse<Any>>
+
+    // Mengambil identitas pengguna
+    @GET("auth/me")
+    suspend fun getMe(): Response<ApiResponse<UserData>>
 }
