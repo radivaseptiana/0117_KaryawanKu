@@ -30,7 +30,10 @@ fun DashboardKaryawanScreen(
     onRiwayat: () -> Unit,
     onCuti: () -> Unit,
     onLogout: () -> Unit,
-    isLoading: Boolean = false
+    isLoading: Boolean = false,
+    message: String? = null,
+    actionSuccess: Boolean = false,
+    onRetry: () -> Unit = {}
 ) {
 
     val bisaAbsenMasuk = status == "belum_absen"
@@ -138,14 +141,17 @@ fun DashboardKaryawanScreen(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "Jam Masuk",
                             fontSize = 12.sp
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(
+                            modifier = Modifier.height(8.dp)
+                        )
 
                         Text(
                             text = jamMasuk?.take(5) ?: "-",
@@ -158,14 +164,17 @@ fun DashboardKaryawanScreen(
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment =
+                            Alignment.CenterHorizontally
                     ) {
                         Text(
                             text = "Jam Pulang",
                             fontSize = 12.sp
                         )
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(
+                            modifier = Modifier.height(8.dp)
+                        )
 
                         Text(
                             text = jamPulang?.take(5) ?: "-",
@@ -217,7 +226,48 @@ fun DashboardKaryawanScreen(
                 }
             }
 
+            // Pesan hasil absensi
+            if (message != null) {
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (actionSuccess)
+                            SuccessBackground
+                        else
+                            ErrorBackground
+                    )
+                ) {
+                    Text(
+                        text = message,
+                        modifier = Modifier.padding(14.dp),
+                        color = if (actionSuccess)
+                            SuccessGreen
+                        else
+                            ErrorRed,
+                        fontSize = 13.sp
+                    )
+                }
+            }
+
+            // Tombol muat ulang jika data belum tersedia
+            if (status == "belum_dimuat" && !isLoading) {
+                TextButton(
+                    onClick = onRetry,
+                    modifier = Modifier.align(
+                        Alignment.CenterHorizontally
+                    )
+                ) {
+                    Text("Muat Ulang")
+                }
+            }
+
+            // Indikator loading
             if (isLoading) {
+
                 Spacer(modifier = Modifier.height(16.dp))
 
                 CircularProgressIndicator(
@@ -246,6 +296,7 @@ fun DashboardKaryawanScreen(
 fun StatusAbsensi(status: String) {
 
     val (label, background, textColor) = when (status) {
+
         "hadir" -> Triple(
             "Hadir", SuccessBackground, SuccessGreen
         )
@@ -277,7 +328,10 @@ fun StatusAbsensi(status: String) {
                 background,
                 RoundedCornerShape(20.dp)
             )
-            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .padding(
+                horizontal = 12.dp,
+                vertical = 6.dp
+            )
     ) {
         Text(
             text = label,
@@ -294,7 +348,12 @@ fun KaryawanBottomBar(
     selectedIndex: Int,
     onNavigate: (Int) -> Unit
 ) {
-    val menus = listOf("Beranda", "Riwayat", "Cuti Saya")
+    val menus = listOf(
+        "Beranda",
+        "Riwayat",
+        "Cuti Saya"
+    )
+
     val icons = listOf("⌂", "◷", "▣")
 
     NavigationBar(

@@ -12,6 +12,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.karyawanku.ui.screens.*
 import com.example.karyawanku.ui.viewmodel.AuthViewModel
+import com.example.karyawanku.ui.viewmodel.AbsensiViewModel
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -55,7 +56,7 @@ fun AppNavigation(
         else -> "login"
     }
 
-    // Mengatur ulang navigasi saat pengguna login atau logout
+    // Mengatur ulang navigasi saat login atau logout
     key(user?.id, user?.role) {
 
         val navController = rememberNavController()
@@ -96,7 +97,10 @@ fun AppNavigation(
                 modifier = Modifier.padding(paddingValues)
             ) {
 
-                // Navigasi khusus Admin
+                // ==========================
+                // NAVIGASI ADMIN
+                // ==========================
+
                 if (user?.role == "admin") {
 
                     composable("dashboard_admin") {
@@ -116,41 +120,80 @@ fun AppNavigation(
                         )
                     }
 
-                    // Navigasi khusus Karyawan
+                    // ==========================
+                    // NAVIGASI KARYAWAN
+                    // ==========================
+
                 } else if (user?.role == "karyawan") {
 
                     composable("dashboard_karyawan") {
+
+                        val absensiViewModel: AbsensiViewModel =
+                            viewModel()
+
+                        val absensiState by absensiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        // Mengambil status absensi
+                        LaunchedEffect(Unit) {
+                            absensiViewModel.loadStatusHariIni()
+                        }
+
+                        val absensi = absensiState.statusHariIni
 
                         DashboardKaryawanScreen(
                             nama = user.nama,
                             jabatan = "Karyawan",
                             tanggal = tanggalHariIni,
-                            status = "belum_dimuat",
-                            jamMasuk = null,
-                            jamPulang = null,
+
+                            status = absensi?.status
+                                ?: "belum_dimuat",
+
+                            jamMasuk = absensi?.jamMasuk,
+                            jamPulang = absensi?.jamPulang,
+
                             onAbsenMasuk = {
-                                tampilkanPesan()
+                                absensiViewModel.absenMasuk()
                             },
+
                             onAbsenPulang = {
-                                tampilkanPesan()
+                                absensiViewModel.absenPulang()
                             },
+
                             onIzinSakit = {
                                 tampilkanPesan()
                             },
+
                             onRiwayat = {
                                 tampilkanPesan()
                             },
+
                             onCuti = {
                                 tampilkanPesan()
                             },
+
                             onLogout = {
                                 authViewModel.logout()
                             },
-                            isLoading = uiState.isLoading
+
+                            isLoading = uiState.isLoading ||
+                                    absensiState.isLoading,
+
+                            message = absensiState.message,
+
+                            actionSuccess =
+                                absensiState.actionSuccess,
+
+                            onRetry = {
+                                absensiViewModel.loadStatusHariIni()
+                            }
                         )
                     }
 
-                    // Navigasi sebelum login
+                    // ==========================
+                    // NAVIGASI SEBELUM LOGIN
+                    // ==========================
+
                 } else {
 
                     // Halaman Login
