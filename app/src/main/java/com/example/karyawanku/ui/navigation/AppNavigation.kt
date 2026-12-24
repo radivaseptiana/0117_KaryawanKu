@@ -27,14 +27,13 @@ fun AppNavigation(
     val uiState by authViewModel.uiState
         .collectAsStateWithLifecycle()
 
-    // Memeriksa sesi ketika aplikasi dibuka
+    // Memeriksa sesi pengguna
     LaunchedEffect(Unit) {
         if (!uiState.sessionChecked) {
             authViewModel.checkSession()
         }
     }
 
-    // Menampilkan Splash Screen selama pemeriksaan sesi
     if (!uiState.sessionChecked) {
         SplashScreen()
         return
@@ -49,14 +48,12 @@ fun AppNavigation(
         timeZone = TimeZone.getTimeZone("Asia/Jakarta")
     }.format(Date())
 
-    // Menentukan halaman berdasarkan role pengguna
     val halamanAwal = when (user?.role) {
         "admin" -> "dashboard_admin"
         "karyawan" -> "dashboard_karyawan"
         else -> "login"
     }
 
-    // Mengatur ulang navigasi saat login atau logout
     key(user?.id, user?.role) {
 
         val navController = rememberNavController()
@@ -75,7 +72,40 @@ fun AppNavigation(
             }
         }
 
-        // Menampilkan pesan dari API
+        // Navigasi bawah Karyawan
+        fun pindahMenuKaryawan(index: Int) {
+
+            when (index) {
+
+                0 -> {
+                    navController.popBackStack(
+                        "dashboard_karyawan",
+                        false
+                    )
+                }
+
+                1 -> {
+                    if (
+                        navController.currentDestination?.route
+                        != "riwayat_absensi"
+                    ) {
+                        navController.navigate(
+                            "riwayat_absensi"
+                        ) {
+                            popUpTo("dashboard_karyawan") {
+                                inclusive = false
+                            }
+                            launchSingleTop = true
+                        }
+                    }
+                }
+
+                2 -> {
+                    tampilkanPesan()
+                }
+            }
+        }
+
         LaunchedEffect(uiState.message) {
             if (user != null && uiState.message != null) {
                 snackbarHostState.showSnackbar(
@@ -126,6 +156,7 @@ fun AppNavigation(
 
                 } else if (user?.role == "karyawan") {
 
+                    // Dashboard Karyawan
                     composable("dashboard_karyawan") {
 
                         val absensiViewModel: AbsensiViewModel =
@@ -134,7 +165,6 @@ fun AppNavigation(
                         val absensiState by absensiViewModel.uiState
                             .collectAsStateWithLifecycle()
 
-                        // Mengambil status absensi
                         LaunchedEffect(Unit) {
                             absensiViewModel.loadStatusHariIni()
                         }
@@ -161,15 +191,19 @@ fun AppNavigation(
                             },
 
                             onIzinSakit = {
-                                tampilkanPesan()
+                                absensiViewModel.clearMessage()
+
+                                navController.navigate(
+                                    "izin_sakit"
+                                )
                             },
 
                             onRiwayat = {
-                                tampilkanPesan()
+                                pindahMenuKaryawan(1)
                             },
 
                             onCuti = {
-                                tampilkanPesan()
+                                pindahMenuKaryawan(2)
                             },
 
                             onLogout = {
@@ -190,8 +224,94 @@ fun AppNavigation(
                         )
                     }
 
+                    // Halaman Izin atau Sakit
+                    composable("izin_sakit") { entry ->
+
+                        val dashboardEntry = remember(entry) {
+                            navController.getBackStackEntry(
+                                "dashboard_karyawan"
+                            )
+                        }
+
+                        val absensiViewModel: AbsensiViewModel =
+                            viewModel(
+                                viewModelStoreOwner = dashboardEntry
+                            )
+
+                        val absensiState by absensiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        IzinSakitScreen(
+                            tanggal = tanggalHariIni,
+                            uiState = absensiState,
+
+                            onSubmit = { status, keterangan ->
+
+                                absensiViewModel.absenIzin(
+                                    status,
+                                    keterangan
+                                )
+                            },
+
+                            onBack = {
+                                absensiViewModel.clearMessage()
+                                navController.popBackStack()
+                            },
+
+                            onSaved = {
+
+                                val pesan = absensiState.message
+                                    ?: "Absensi berhasil disimpan"
+
+                                absensiViewModel.clearMessage()
+
+                                navController.popBackStack()
+
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        pesan
+                                    )
+                                }
+                            },
+
+                            onNavigate = {
+                                pindahMenuKaryawan(it)
+                            }
+                        )
+                    }
+
+                    // Halaman Riwayat Absensi
+                    composable("riwayat_absensi") {
+
+                        val absensiViewModel: AbsensiViewModel =
+                            viewModel()
+
+                        val absensiState by absensiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        RiwayatAbsensiScreen(
+                            uiState = absensiState,
+
+                            onFilterChange = { bulan, tahun ->
+
+                                absensiViewModel.loadRiwayatAbsensi(
+                                    bulan,
+                                    tahun
+                                )
+                            },
+
+                            onBack = {
+                                navController.popBackStack()
+                            },
+
+                            onNavigate = {
+                                pindahMenuKaryawan(it)
+                            }
+                        )
+                    }
+
                     // ==========================
-                    // NAVIGASI SEBELUM LOGIN
+                    // NAVIGASI AUTENTIKASI
                     // ==========================
 
                 } else {
@@ -210,15 +330,20 @@ fun AppNavigation(
 
                         LoginScreen(
                             uiState = loginState,
+
                             onLogin = { email, password ->
                                 authViewModel.login(
                                     email,
                                     password
                                 )
                             },
+
                             onRegisterClick = {
                                 authViewModel.clearMessage()
-                                navController.navigate("register")
+
+                                navController.navigate(
+                                    "register"
+                                )
                             }
                         )
                     }
@@ -228,6 +353,7 @@ fun AppNavigation(
 
                         RegisterScreen(
                             uiState = uiState,
+
                             onRegister = {
                                     nik,
                                     email,
@@ -241,6 +367,7 @@ fun AppNavigation(
                                     confirmPassword
                                 )
                             },
+
                             onBackToLogin = {
                                 authViewModel.clearMessage()
                                 navController.popBackStack()
