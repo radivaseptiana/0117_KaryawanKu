@@ -4,6 +4,8 @@ import com.example.karyawanku.data.model.*
 import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.*
+import com.example.karyawanku.data.model.RekapData
+import com.example.karyawanku.data.model.RekapDetailData
 
 interface ApiService {
 
