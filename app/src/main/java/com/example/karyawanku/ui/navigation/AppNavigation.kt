@@ -7,12 +7,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.karyawanku.ui.screens.*
 import com.example.karyawanku.ui.viewmodel.AuthViewModel
 import com.example.karyawanku.ui.viewmodel.AbsensiViewModel
+import com.example.karyawanku.ui.viewmodel.CutiViewModel
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -64,45 +67,40 @@ fun AppNavigation(
 
         val scope = rememberCoroutineScope()
 
-        fun tampilkanPesan() {
+        fun tampilkanPesan(
+            pesan: String = "Fitur ini sedang disiapkan"
+        ) {
             scope.launch {
-                snackbarHostState.showSnackbar(
-                    "Fitur ini sedang disiapkan"
-                )
+                snackbarHostState.showSnackbar(pesan)
             }
         }
 
         // Navigasi bawah Karyawan
         fun pindahMenuKaryawan(index: Int) {
 
-            when (index) {
+            val tujuan = when (index) {
+                0 -> "dashboard_karyawan"
+                1 -> "riwayat_absensi"
+                2 -> "cuti_saya"
+                else -> return
+            }
 
-                0 -> {
-                    navController.popBackStack(
-                        "dashboard_karyawan",
-                        false
-                    )
-                }
+            if (
+                navController.currentDestination?.route == tujuan
+            ) return
 
-                1 -> {
-                    if (
-                        navController.currentDestination?.route
-                        != "riwayat_absensi"
-                    ) {
-                        navController.navigate(
-                            "riwayat_absensi"
-                        ) {
-                            popUpTo("dashboard_karyawan") {
-                                inclusive = false
-                            }
-                            launchSingleTop = true
-                        }
-                    }
-                }
+            if (
+                navController.popBackStack(
+                    tujuan,
+                    false
+                )
+            ) return
 
-                2 -> {
-                    tampilkanPesan()
+            navController.navigate(tujuan) {
+                popUpTo("dashboard_karyawan") {
+                    inclusive = false
                 }
+                launchSingleTop = true
             }
         }
 
@@ -175,10 +173,8 @@ fun AppNavigation(
                             nama = user.nama,
                             jabatan = "Karyawan",
                             tanggal = tanggalHariIni,
-
                             status = absensi?.status
                                 ?: "belum_dimuat",
-
                             jamMasuk = absensi?.jamMasuk,
                             jamPulang = absensi?.jamPulang,
 
@@ -192,10 +188,7 @@ fun AppNavigation(
 
                             onIzinSakit = {
                                 absensiViewModel.clearMessage()
-
-                                navController.navigate(
-                                    "izin_sakit"
-                                )
+                                navController.navigate("izin_sakit")
                             },
 
                             onRiwayat = {
@@ -246,7 +239,6 @@ fun AppNavigation(
                             uiState = absensiState,
 
                             onSubmit = { status, keterangan ->
-
                                 absensiViewModel.absenIzin(
                                     status,
                                     keterangan
@@ -259,19 +251,12 @@ fun AppNavigation(
                             },
 
                             onSaved = {
-
                                 val pesan = absensiState.message
                                     ?: "Absensi berhasil disimpan"
 
                                 absensiViewModel.clearMessage()
-
                                 navController.popBackStack()
-
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(
-                                        pesan
-                                    )
-                                }
+                                tampilkanPesan(pesan)
                             },
 
                             onNavigate = {
@@ -280,7 +265,7 @@ fun AppNavigation(
                         )
                     }
 
-                    // Halaman Riwayat Absensi
+                    // Riwayat Absensi
                     composable("riwayat_absensi") {
 
                         val absensiViewModel: AbsensiViewModel =
@@ -293,11 +278,180 @@ fun AppNavigation(
                             uiState = absensiState,
 
                             onFilterChange = { bulan, tahun ->
-
                                 absensiViewModel.loadRiwayatAbsensi(
                                     bulan,
                                     tahun
                                 )
+                            },
+
+                            onBack = {
+                                navController.popBackStack()
+                            },
+
+                            onNavigate = {
+                                pindahMenuKaryawan(it)
+                            }
+                        )
+                    }
+
+                    // ==========================
+                    // CUTI KARYAWAN
+                    // ==========================
+
+                    // Daftar Cuti Saya
+                    composable("cuti_saya") {
+
+                        val cutiViewModel: CutiViewModel =
+                            viewModel()
+
+                        val cutiState by cutiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        CutiSayaScreen(
+                            uiState = cutiState,
+
+                            onFilterChange = { status, search ->
+                                cutiViewModel.loadDaftarCuti(
+                                    status = status,
+                                    search = search
+                                )
+                            },
+
+                            onDetail = { id ->
+                                navController.navigate(
+                                    "detail_cuti/$id"
+                                )
+                            },
+
+                            onAjukanCuti = {
+                                navController.navigate(
+                                    "form_cuti/0"
+                                )
+                            },
+
+                            onBack = {
+                                navController.popBackStack()
+                            },
+
+                            onNavigate = {
+                                pindahMenuKaryawan(it)
+                            }
+                        )
+                    }
+
+                    // Form Ajukan dan Ubah Cuti
+                    composable(
+                        route = "form_cuti/{id}",
+                        arguments = listOf(
+                            navArgument("id") {
+                                type = NavType.IntType
+                            }
+                        )
+                    ) { entry ->
+
+                        val id = entry.arguments
+                            ?.getInt("id")
+                            ?.takeIf { it > 0 }
+
+                        val cutiViewModel: CutiViewModel =
+                            viewModel()
+
+                        val cutiState by cutiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        FormCutiScreen(
+                            id = id,
+                            uiState = cutiState,
+
+                            onLoad = {
+                                cutiViewModel.loadFormCuti(it)
+                            },
+
+                            onSave = {
+                                    cutiId,
+                                    jenisCutiId,
+                                    tanggalMulai,
+                                    tanggalSelesai,
+                                    alasan ->
+
+                                cutiViewModel.saveCuti(
+                                    id = cutiId,
+                                    jenisCutiId = jenisCutiId,
+                                    tanggalMulai = tanggalMulai,
+                                    tanggalSelesai = tanggalSelesai,
+                                    alasan = alasan
+                                )
+                            },
+
+                            onBack = {
+                                navController.popBackStack()
+                            },
+
+                            onSaved = {
+
+                                val pesan = cutiState.message
+                                    ?: "Pengajuan berhasil disimpan"
+
+                                cutiViewModel.clearMessage()
+
+                                pindahMenuKaryawan(2)
+
+                                tampilkanPesan(pesan)
+                            },
+
+                            onNavigate = {
+                                pindahMenuKaryawan(it)
+                            }
+                        )
+                    }
+
+                    // Detail Pengajuan Cuti
+                    composable(
+                        route = "detail_cuti/{id}",
+                        arguments = listOf(
+                            navArgument("id") {
+                                type = NavType.IntType
+                            }
+                        )
+                    ) { entry ->
+
+                        val id = entry.arguments
+                            ?.getInt("id") ?: 0
+
+                        val cutiViewModel: CutiViewModel =
+                            viewModel()
+
+                        val cutiState by cutiViewModel.uiState
+                            .collectAsStateWithLifecycle()
+
+                        DetailCutiScreen(
+                            id = id,
+                            uiState = cutiState,
+
+                            onLoad = {
+                                cutiViewModel.loadDetailCuti(it)
+                            },
+
+                            onEdit = { cutiId ->
+                                navController.navigate(
+                                    "form_cuti/$cutiId"
+                                )
+                            },
+
+                            onCancel = { cutiId ->
+                                cutiViewModel.deleteCuti(cutiId)
+                            },
+
+                            onCancelled = {
+
+                                val pesan = cutiState.message
+                                    ?: "Pengajuan berhasil dibatalkan"
+
+                                cutiViewModel.clearMessage()
+
+                                pindahMenuKaryawan(2)
+
+                                tampilkanPesan(pesan)
                             },
 
                             onBack = {
@@ -316,7 +470,7 @@ fun AppNavigation(
 
                 } else {
 
-                    // Halaman Login
+                    // Login
                     composable("login") {
 
                         val loginState = if (
@@ -340,15 +494,12 @@ fun AppNavigation(
 
                             onRegisterClick = {
                                 authViewModel.clearMessage()
-
-                                navController.navigate(
-                                    "register"
-                                )
+                                navController.navigate("register")
                             }
                         )
                     }
 
-                    // Halaman Registrasi
+                    // Registrasi
                     composable("register") {
 
                         RegisterScreen(
