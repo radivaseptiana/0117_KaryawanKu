@@ -1,5 +1,7 @@
 package com.example.karyawanku.data.model
 
+import com.google.gson.annotations.SerializedName
+
 // Format response API
 data class ApiResponse<T>(
     val success: Boolean,
@@ -33,7 +35,10 @@ data class UserData(
     val id: Int,
     val nama: String,
     val email: String,
-    val role: String
+    val role: String,
+
+    @SerializedName("nama_jabatan")
+    val namaJabatan: String? = null
 )
 
 // Response login

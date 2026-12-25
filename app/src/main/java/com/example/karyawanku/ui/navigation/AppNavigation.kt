@@ -135,9 +135,11 @@ fun AppNavigation(
                         navController = navController,
                         nama = user.nama,
                         tanggal = tanggalHariIni,
+
                         onLogout = {
                             authViewModel.logout()
                         },
+
                         onMessage = {
                             tampilkanPesan(it)
                         }
@@ -148,8 +150,6 @@ fun AppNavigation(
                     // ==========================
                     // NAVIGASI KARYAWAN
                     // ==========================
-
-                } else if (user?.role == "karyawan") {
 
                     // Dashboard Karyawan
                     composable("dashboard_karyawan") {
@@ -168,10 +168,14 @@ fun AppNavigation(
 
                         DashboardKaryawanScreen(
                             nama = user.nama,
-                            jabatan = "Karyawan",
+
+                            jabatan = user.namaJabatan ?: "Karyawan",
+
                             tanggal = tanggalHariIni,
+
                             status = absensi?.status
                                 ?: "belum_dimuat",
+
                             jamMasuk = absensi?.jamMasuk,
                             jamPulang = absensi?.jamPulang,
 
@@ -248,6 +252,7 @@ fun AppNavigation(
                             },
 
                             onSaved = {
+
                                 val pesan = absensiState.message
                                     ?: "Absensi berhasil disimpan"
 
@@ -339,6 +344,7 @@ fun AppNavigation(
                     // Form Ajukan dan Ubah Cuti
                     composable(
                         route = "form_cuti/{id}",
+
                         arguments = listOf(
                             navArgument("id") {
                                 type = NavType.IntType
@@ -405,6 +411,7 @@ fun AppNavigation(
                     // Detail Pengajuan Cuti
                     composable(
                         route = "detail_cuti/{id}",
+
                         arguments = listOf(
                             navArgument("id") {
                                 type = NavType.IntType
