@@ -258,4 +258,24 @@ interface ApiService {
     suspend fun deleteKaryawan(
         @Path("id") id: Int
     ): Response<ApiResponse<Any>>
+
+    // =========================
+    // API REKAP ABSENSI ADMIN
+    // =========================
+
+    // Rekap absensi seluruh karyawan
+    @GET("/api/rekap")
+    suspend fun getRekapAbsensi(
+        @Query("bulan") bulan: Int,
+        @Query("tahun") tahun: Int,
+        @Query("search") search: String? = null
+    ): Response<ApiResponse<List<RekapData>>>
+
+    // Detail rekap absensi seorang karyawan
+    @GET("/api/rekap/{karyawanId}")
+    suspend fun getDetailRekapAbsensi(
+        @Path("karyawanId") karyawanId: Int,
+        @Query("bulan") bulan: Int,
+        @Query("tahun") tahun: Int
+    ): Response<ApiResponse<RekapDetailData>>
 }
