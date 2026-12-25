@@ -26,6 +26,7 @@ fun NavGraphBuilder.adminGraph(
         val tujuan = when (index) {
             0 -> "dashboard_admin"
             1 -> "karyawan"
+            2 -> "absensi_admin"
 
             else -> {
                 onMessage("Fitur ini sedang disiapkan")
