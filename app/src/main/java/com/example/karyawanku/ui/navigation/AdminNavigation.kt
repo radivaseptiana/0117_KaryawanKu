@@ -287,4 +287,182 @@ fun NavGraphBuilder.adminGraph(
             onNavigate = { pindahMenuAdmin(it) }
         )
     }
+
+    // Daftar Absensi Admin
+    composable("absensi_admin") {
+
+        val vm: AbsensiViewModel = viewModel()
+
+        val state by vm.uiState
+            .collectAsStateWithLifecycle()
+
+        DaftarAbsensiAdminScreen(
+            uiState = state,
+
+            onFilterChange = { tanggal, search ->
+                vm.loadAllAbsensi(tanggal, search)
+            },
+
+            onKoreksi = { id ->
+                vm.clearMessage()
+                navController.navigate("koreksi_absensi/$id")
+            },
+
+            onHapus = { id ->
+                vm.deleteAbsensi(id)
+            },
+
+            onBack = {
+                navController.popBackStack()
+            },
+
+            onNavigate = {
+                pindahMenuAdmin(it)
+            }
+        )
+    }
+
+    // Koreksi Absensi Admin
+    composable(
+        route = "koreksi_absensi/{id}",
+
+        arguments = listOf(
+            navArgument("id") {
+                type = NavType.IntType
+            }
+        )
+    ) { entry ->
+
+        val id = entry.arguments?.getInt("id") ?: 0
+
+        val parentEntry = remember(entry) {
+            navController.getBackStackEntry("absensi_admin")
+        }
+
+        val vm: AbsensiViewModel = viewModel(
+            viewModelStoreOwner = parentEntry
+        )
+
+        val state by vm.uiState
+            .collectAsStateWithLifecycle()
+
+        val absensi = state.daftarAbsensi.find {
+            it.id == id
+        }
+
+        KoreksiAbsensiScreen(
+            absensi = absensi,
+            uiState = state,
+
+            onSave = { dataId, status, keterangan ->
+                vm.updateAbsensi(
+                    dataId,
+                    status,
+                    keterangan
+                )
+            },
+
+            onBack = {
+                navController.popBackStack()
+            },
+
+            onSaved = {
+                vm.clearMessage()
+                navController.popBackStack()
+                onMessage("Absensi berhasil dikoreksi")
+            },
+
+            onNavigate = {
+                pindahMenuAdmin(it)
+            }
+        )
+    }
+
+    // Daftar Persetujuan Cuti Admin
+    composable("persetujuan_cuti") {
+
+        val vm: CutiViewModel = viewModel()
+
+        val state by vm.uiState
+            .collectAsStateWithLifecycle()
+
+        PersetujuanCutiScreen(
+            uiState = state,
+
+            onFilterChange = { status, search ->
+                vm.loadDaftarCuti(
+                    status = status,
+                    search = search,
+                    isAdmin = true
+                )
+            },
+
+            onDetail = { id ->
+                navController.navigate(
+                    "detail_persetujuan_cuti/$id"
+                )
+            },
+
+            onBack = {
+                navController.popBackStack()
+            },
+
+            onNavigate = {
+                pindahMenuAdmin(it)
+            }
+        )
+    }
+
+    // Detail Persetujuan Cuti Admin
+    composable(
+        route = "detail_persetujuan_cuti/{id}",
+
+        arguments = listOf(
+            navArgument("id") {
+                type = NavType.IntType
+            }
+        )
+    ) { entry ->
+
+        val id = entry.arguments?.getInt("id") ?: 0
+
+        val vm: CutiViewModel = viewModel()
+
+        val state by vm.uiState
+            .collectAsStateWithLifecycle()
+
+        DetailPersetujuanCutiScreen(
+            id = id,
+            uiState = state,
+
+            onLoad = {
+                vm.loadDetailCuti(
+                    id = it,
+                    isAdmin = true
+                )
+            },
+
+            onStatusChange = { dataId, status, catatan ->
+                vm.updateStatusCuti(
+                    dataId,
+                    status,
+                    catatan
+                )
+            },
+
+            onBack = {
+                navController.popBackStack()
+            },
+
+            onSaved = {
+                vm.clearMessage()
+                navController.popBackStack()
+                onMessage("Pengajuan cuti berhasil diproses")
+            },
+
+            onNavigate = {
+                pindahMenuAdmin(it)
+            }
+        )
+    }
 }
