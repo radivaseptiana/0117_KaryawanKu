@@ -131,22 +131,19 @@ fun AppNavigation(
 
                 if (user?.role == "admin") {
 
-                    composable("dashboard_admin") {
+                    adminGraph(
+                        navController = navController,
+                        nama = user.nama,
+                        tanggal = tanggalHariIni,
+                        onLogout = {
+                            authViewModel.logout()
+                        },
+                        onMessage = {
+                            tampilkanPesan(it)
+                        }
+                    )
 
-                        DashboardAdminScreen(
-                            nama = user.nama,
-                            tanggal = tanggalHariIni,
-                            totalKaryawan = null,
-                            totalAbsensi = null,
-                            totalCutiMenunggu = null,
-                            onNavigate = {
-                                tampilkanPesan()
-                            },
-                            onLogout = {
-                                authViewModel.logout()
-                            }
-                        )
-                    }
+                } else if (user?.role == "karyawan") {
 
                     // ==========================
                     // NAVIGASI KARYAWAN
