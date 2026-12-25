@@ -1,6 +1,5 @@
 package com.example.karyawanku.ui.navigation
 
-import com.example.karyawanku.ui.viewmodel.AbsensiViewModel
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -10,8 +9,10 @@ import androidx.navigation.NavType
 import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import com.example.karyawanku.ui.screens.*
+import com.example.karyawanku.ui.viewmodel.AbsensiViewModel
 import com.example.karyawanku.ui.viewmodel.CutiViewModel
 import com.example.karyawanku.ui.viewmodel.MasterDataViewModel
+import com.example.karyawanku.ui.viewmodel.DashboardAdminViewModel
 
 fun NavGraphBuilder.adminGraph(
     navController: NavHostController,
@@ -54,12 +55,27 @@ fun NavGraphBuilder.adminGraph(
     // Dashboard Admin
     composable("dashboard_admin") {
 
+        val vm: DashboardAdminViewModel = viewModel()
+
+        val state by vm.uiState
+            .collectAsStateWithLifecycle()
+
+        LaunchedEffect(Unit) {
+            vm.loadRingkasan()
+        }
+
+        LaunchedEffect(state.message) {
+            state.message?.let {
+                onMessage(it)
+            }
+        }
+
         DashboardAdminScreen(
             nama = nama,
             tanggal = tanggal,
-            totalKaryawan = null,
-            totalAbsensi = null,
-            totalCutiMenunggu = null,
+            totalKaryawan = state.totalKaryawan,
+            totalAbsensi = state.totalAbsensi,
+            totalCutiMenunggu = state.totalCutiMenunggu,
 
             onNavigate = { menu ->
                 when (menu) {
