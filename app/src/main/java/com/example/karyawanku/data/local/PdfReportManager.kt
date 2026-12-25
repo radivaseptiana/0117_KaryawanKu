@@ -83,6 +83,49 @@ class PdfReportManager(
     fun deleteReport(namaFile: String): Boolean {
         return getFile(namaFile).delete()
     }
+    // Membuka laporan menggunakan aplikasi pembaca PDF
+    fun openReport(file: File): Boolean {
+
+        return try {
+
+            val target = getFile(file.name)
+
+            if (!target.isFile ||
+                target.canonicalFile != file.canonicalFile
+            ) {
+                return false
+            }
+
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                target
+            )
+
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+
+                setDataAndType(
+                    uri,
+                    "application/pdf"
+                )
+
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK
+                )
+            }
+
+            context.startActivity(intent)
+
+            true
+
+        } catch (error: Exception) {
+            false
+        }
+    }
 
     // Ekspor rekap absensi
     fun exportRekap(
