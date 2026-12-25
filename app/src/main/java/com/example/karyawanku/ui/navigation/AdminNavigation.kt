@@ -1,5 +1,6 @@
 package com.example.karyawanku.ui.navigation
 
+import com.example.karyawanku.ui.viewmodel.AbsensiViewModel
 import androidx.compose.runtime.*
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
