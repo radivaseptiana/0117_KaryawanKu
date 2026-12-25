@@ -73,6 +73,14 @@ fun NavGraphBuilder.adminGraph(
                     "daftar_jenis_cuti" ->
                         navController.navigate("jenis_cuti")
 
+                    "absensi", "absensi_admin",
+                    "data_absensi", "kelola_absensi" ->
+                        navController.navigate("absensi_admin")
+
+                    "persetujuan_cuti", "cuti_admin",
+                    "pengajuan_cuti", "kelola_cuti" ->
+                        navController.navigate("persetujuan_cuti")
+
                     else ->
                         onMessage("Fitur ini sedang disiapkan")
                 }
