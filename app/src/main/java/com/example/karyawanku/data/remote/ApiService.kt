@@ -185,4 +185,75 @@ interface ApiService {
         @Path("id") id: Int,
         @Body request: StatusCutiRequest
     ): Response<ApiResponse<CutiData>>
+
+    // ==========================
+    // JABATAN
+    // ==========================
+
+    // Daftar dan pencarian jabatan
+    @GET("jabatan")
+    suspend fun getJabatan(
+        @Query("search") search: String? = null
+    ): Response<ApiResponse<List<JabatanData>>>
+
+    // Detail jabatan
+    @GET("jabatan/{id}")
+    suspend fun getDetailJabatan(
+        @Path("id") id: Int
+    ): Response<ApiResponse<JabatanData>>
+
+    // Tambah jabatan
+    @POST("jabatan")
+    suspend fun tambahJabatan(
+        @Body request: JabatanRequest
+    ): Response<ApiResponse<JabatanData>>
+
+    // Ubah jabatan
+    @PUT("jabatan/{id}")
+    suspend fun updateJabatan(
+        @Path("id") id: Int,
+        @Body request: JabatanRequest
+    ): Response<ApiResponse<JabatanData>>
+
+    // Hapus jabatan
+    @DELETE("jabatan/{id}")
+    suspend fun deleteJabatan(
+        @Path("id") id: Int
+    ): Response<ApiResponse<Any>>
+
+
+    // ==========================
+    // KARYAWAN
+    // ==========================
+
+    // Daftar dan pencarian karyawan
+    @GET("karyawan")
+    suspend fun getKaryawan(
+        @Query("search") search: String? = null
+    ): Response<ApiResponse<List<KaryawanData>>>
+
+    // Detail karyawan
+    @GET("karyawan/{id}")
+    suspend fun getDetailKaryawan(
+        @Path("id") id: Int
+    ): Response<ApiResponse<KaryawanData>>
+
+    // Tambah karyawan
+    @POST("karyawan")
+    suspend fun tambahKaryawan(
+        @Body request: KaryawanRequest
+    ): Response<ApiResponse<KaryawanData>>
+
+    // Ubah data karyawan
+    @PUT("karyawan/{id}")
+    suspend fun updateKaryawan(
+        @Path("id") id: Int,
+        @Body request: KaryawanRequest
+    ): Response<ApiResponse<KaryawanData>>
+
+    // Hapus karyawan
+    @DELETE("karyawan/{id}")
+    suspend fun deleteKaryawan(
+        @Path("id") id: Int
+    ): Response<ApiResponse<Any>>
 }
