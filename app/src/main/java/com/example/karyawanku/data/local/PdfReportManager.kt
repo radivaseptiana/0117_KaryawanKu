@@ -1,5 +1,7 @@
 package com.example.karyawanku.data.local
 
+import android.content.Intent
+import androidx.core.content.FileProvider
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Paint
@@ -14,7 +16,7 @@ import java.io.File
 import java.util.Locale
 
 class PdfReportManager(
-    context: Context
+    private val context: Context
 ) {
 
     private val directory = File(
