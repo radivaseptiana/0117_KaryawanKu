@@ -176,7 +176,7 @@ class AuthRepository(
                 data != null
             ) {
                 onSuccess(data)
-                AuthResult.Success(data, body.message)
+                AuthResult.Success(data, body.message.orEmpty())
 
             } else {
                 readError(response)
