@@ -43,7 +43,7 @@ object ApiRequest {
                 if (result != null) {
                     AuthResult.Success(
                         result,
-                        body.message
+                        body.message.orEmpty()
                     )
                 } else {
                     AuthResult.Error(
